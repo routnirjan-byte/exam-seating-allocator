@@ -4,6 +4,8 @@ Automatically assigns students to rooms, benches and seats so that no two neighb
 
 ![Demo](assets/demo.gif)
 
+### [Live Interactive Demo] (https://exam-seating-allocator.streamlit.app/)
+
 ## The problem
 
 Today, staff count the benches in each room and assign students to seats with a printed sheet pinned on exam day. In our college this means:
