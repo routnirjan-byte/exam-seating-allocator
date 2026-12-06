@@ -32,15 +32,6 @@ flowchart LR
     B --> F["Absentee model<br/>expected absentees"]
     F --> G["Analytics page<br/>advisory only"]
 ```
-
-## Results
-
-TODO: paste the table printed by `python -m src.benchmark`.
-
-![Baseline vs allocator](assets/baseline_vs_allocator.png)
-
-How to read this: TODO: two or three sentences in your own words. Say that the baseline seats students class by class like a manual sheet, that it packs fewer rooms to nearly full, and that the allocator spends more rooms to keep same-paper students apart.
-
 Absentee model: on held-out students (split by student, so nobody appears in both train and test) it reached ROC-AUC TODO and PR-AUC TODO against a TODO% base rate. The labels are simulated, so these scores show the pipeline works, not that it predicts real students.
 
 ![Expected absentees per session](assets/absentee_per_slot.png)
