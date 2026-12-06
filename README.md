@@ -8,9 +8,9 @@ Automatically assigns students to rooms, benches and seats so that no two neighb
 
 Today, staff count the benches in each room and assign students to seats with a printed sheet pinned on exam day. In our college this means:
 
-- TODO: the real problems you saw (for example: students crowd the notice board, same-paper students end up side by side, last-minute room changes mean redoing the sheet)
+chaos for each student. The student is worried till he reaches the room door.
 
-This project automates the whole flow: allocate seats under clear rules, show the plan, and notify every student.
+This project automates the whole flow: allocate seats under clear rules, show the plan, and notify every student personally.
 
 ## What it does
 
@@ -19,7 +19,14 @@ This project automates the whole flow: allocate seats under clear rules, show th
 - **Data validation.** Flags duplicate rows, blank branches and blank, malformed or shared email addresses. Students are flagged, never silently dropped, so a bad email never costs a student their seat.
 - **Absentee model.** A logistic regression predicts each student's chance of missing an exam and sums it per session. Advisory only. See the limits below.
 - **Email notifications.** One email per student listing every exam with room, bench and seat. Dry run by default, test sends redirected to your own address, a log of every outcome, and no double sending on a rerun.
-- **Dashboard.** TODO: list the pages of your app (dashboard, seat allocation, rooms, absentee analytics, notifications, history).
+- **Dashboard.** 
+-Data input
+-Metrics dashboard
+-Room-wise seating grid
+-Student search
+-Edge-Case pannel
+-Notify students
+-History
 
 ### Architecture
 
@@ -89,7 +96,7 @@ Every outcome is written to `logs/email_log.csv`. The sender refuses to send rea
 
 - Rooms are rectangular grids, and adjacency covers the same bench plus front and back. Seats across an aisle are not counted.
 - Rooms are treated as one pool. Travel between buildings and floors is not modelled.
-- The allocator is a greedy heuristic. It is fast and explainable, but not guaranteed optimal, and very tight rooms can leave same-paper neighbours. TODO: mention the repair step only if you finished it.
+- The allocator is a greedy heuristic. It is fast and explainable, but not guaranteed optimal, and very tight rooms can leave same-paper neighbours.
 - Absentee labels are simulated. Real attendance records from the exam cell would replace one function (`simulate_absence`).
 - Gmail reports that it accepted a message, not that it was delivered. Bounces are not tracked.
 - Not yet validated against real college data.
@@ -98,7 +105,8 @@ Every outcome is written to `logs/email_log.csv`. The sender refuses to send rea
 ## Project structure
 
 ```
-TODO: paste a trimmed tree from `git ls-files`
+<img width="307" height="241" alt="image" src="https://github.com/user-attachments/assets/ae7beefb-a2cf-41a9-a273-7010ec530cc2" />
+
 ```
 
 More detail: [data schema](docs/data_schema.md), [algorithm design](docs/algorithm_design.md), [email design](docs/email_design.md).
