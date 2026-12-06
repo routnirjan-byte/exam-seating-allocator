@@ -146,7 +146,7 @@ def slot_plan(scored):
 
     agg_spec = {
         "students": ("p_absent", "size"),
-        "expected_absent": ("p_absent", "sum"),
+        "predicted_absent": ("p_absent", "sum"),
     }
     if "absent" in scored.columns:
         agg_spec["actual_absent"] = ("absent", "sum")
@@ -160,9 +160,8 @@ def slot_plan(scored):
     ).sum()
 
     plan["likely_max_absent"] = (
-        plan["predicted_absent"] + 1.645 * np.sqrt(variance)
-    )
-
+    plan["predicted_absent"] + 1.645 * np.sqrt(variance)
+)
     return plan.round(1)
 
 

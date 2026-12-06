@@ -49,10 +49,21 @@ def position_conflicts(grid, pos, subject, room, strict=False):
     )
 
 
-def repair_group(group, room, max_passes=5, strict=False):
+def repair_group(
+    group,
+    room,
+    max_passes=5,
+    strict=False,
+    allowed_positions=None
+):
     """Try moving or swapping students to reduce violations."""
 
     group = group.copy()
+
+    if allowed_positions is None:
+        allowed_positions = set(seat_positions(room))
+    else:
+        allowed_positions = set(allowed_positions)
 
     for _ in range(max_passes):
 
@@ -62,36 +73,51 @@ def repair_group(group, room, max_passes=5, strict=False):
 
             row = group.loc[idx]
 
-            pos = (int(row["row"]), int(row["bench"]), int(row["seat"]))
+            pos = (
+                int(row["row"]),
+                int(row["bench"]),
+                int(row["seat"])
+            )
+
             subject = row["subject_code"]
 
             grid = make_grid(group)
 
-            # Skip students who have no adjacency conflict.
-            if position_conflicts(grid, pos, subject, room, strict) == 0:
+            if position_conflicts(
+                grid, pos, subject, room, strict
+            ) == 0:
                 continue
 
-            before = count_group_violations(group, room, strict)
+            before = count_group_violations(
+                group, room, strict
+            )
 
-            # STEP 1: Try moving the student to an empty seat.
+            # STEP 1: Try moving the student to an allowed empty seat.
 
             occupied = set(grid)
 
-            for new_pos in seat_positions(room):
+            for new_pos in allowed_positions:
 
                 if new_pos in occupied:
                     continue
 
                 trial = group.copy()
+
                 trial.loc[idx, ["row", "bench", "seat"]] = list(new_pos)
 
                 trial_grid = make_grid(trial)
 
-                after = count_group_violations(trial, room, strict)
+                after = count_group_violations(
+                    trial, room, strict
+                )
 
                 if (
                     position_conflicts(
-                        trial_grid, new_pos, subject, room, strict
+                        trial_grid,
+                        new_pos,
+                        subject,
+                        room,
+                        strict
                     ) == 0
                     and after < before
                 ):
@@ -102,7 +128,7 @@ def repair_group(group, room, max_passes=5, strict=False):
             if changed:
                 continue
 
-            # STEP 2: If moving fails, try swapping with another student.
+            # STEP 2: Try swapping with a student of another subject.
 
             for other_idx in list(group.index):
 
@@ -124,19 +150,34 @@ def repair_group(group, room, max_passes=5, strict=False):
 
                 trial = group.copy()
 
-                trial.loc[idx, ["row", "bench", "seat"]] = list(other_pos)
-                trial.loc[other_idx, ["row", "bench", "seat"]] = list(pos)
+                trial.loc[
+                    idx, ["row", "bench", "seat"]
+                ] = list(other_pos)
+
+                trial.loc[
+                    other_idx, ["row", "bench", "seat"]
+                ] = list(pos)
 
                 trial_grid = make_grid(trial)
 
-                after = count_group_violations(trial, room, strict)
+                after = count_group_violations(
+                    trial, room, strict
+                )
 
                 first_clear = position_conflicts(
-                    trial_grid, other_pos, subject, room, strict
+                    trial_grid,
+                    other_pos,
+                    subject,
+                    room,
+                    strict
                 ) == 0
 
                 second_clear = position_conflicts(
-                    trial_grid, pos, other_subject, room, strict
+                    trial_grid,
+                    pos,
+                    other_subject,
+                    room,
+                    strict
                 ) == 0
 
                 if first_clear and second_clear and after < before:
@@ -153,32 +194,84 @@ def repair_group(group, room, max_passes=5, strict=False):
     return group
 
 
-def repair_allocation(allocation_df, rooms_df, max_passes=5, strict=False):
-    """Repair adjacency violations across all exam sessions and rooms."""
+def repair_allocation(
+    allocation_df,
+    rooms_df,
+    max_passes=20,
+    strict=False,
+    buffer_pct=10,
+    unavailable_rooms=None
+):
+    """Repair adjacency violations while respecting the UI seat buffer."""
 
     required = {
-        "exam_date", "exam_slot", "room_id",
-        "subject_code", "row", "bench", "seat"
+        "exam_date",
+        "exam_slot",
+        "room_id",
+        "subject_code",
+        "row",
+        "bench",
+        "seat"
     }
 
     missing = required - set(allocation_df.columns)
 
     if missing:
-        raise ValueError(f"Missing allocation columns: {sorted(missing)}")
+        raise ValueError(
+            f"Missing allocation columns: {sorted(missing)}"
+        )
 
     if max_passes < 1:
         raise ValueError("max_passes must be at least 1")
 
+    if not 0 <= buffer_pct < 100:
+        raise ValueError("buffer_pct must be between 0 and 99")
+
     result = allocation_df.copy()
 
-    rooms = normalize_rooms(rooms_df).set_index("room_id")
+    rooms_df = normalize_rooms(rooms_df)
+
+    unavailable_set = {
+        str(r) for r in (unavailable_rooms or [])
+    }
+
+    allowed_positions_by_room = {}
+
+    for _, room in rooms_df.iterrows():
+
+        room_id = str(room["room_id"])
+
+        if room_id in unavailable_set:
+            continue
+
+        all_positions = seat_positions(room)
+
+        effective_capacity = max(
+            1,
+            int(len(all_positions) * (1 - buffer_pct / 100.0))
+        )
+
+        allowed_positions_by_room[room_id] = set(
+            all_positions[:effective_capacity]
+        )
+
+    rooms = rooms_df.set_index("room_id")
 
     for (date, slot, room_id), indexes in result.groupby(
         ["exam_date", "exam_slot", "room_id"]
     ).groups.items():
 
+        room_key = str(room_id)
+
         if room_id not in rooms.index:
-            raise ValueError(f"Room {room_id} not found in rooms data")
+            raise ValueError(
+                f"Room {room_id} not found in rooms data"
+            )
+
+        if room_key not in allowed_positions_by_room:
+            raise ValueError(
+                f"Room {room_id} is unavailable for repair"
+            )
 
         room = rooms.loc[room_id]
 
@@ -188,26 +281,41 @@ def repair_allocation(allocation_df, rooms_df, max_passes=5, strict=False):
             group,
             room,
             max_passes=max_passes,
-            strict=strict
+            strict=strict,
+            allowed_positions=allowed_positions_by_room[room_key]
         )
 
-        result.loc[repaired.index, ["row", "bench", "seat"]] = (
-            repaired[["row", "bench", "seat"]]
-        )
+        result.loc[
+            repaired.index, ["row", "bench", "seat"]
+        ] = repaired[["row", "bench", "seat"]]
 
     return result
 
 
 if __name__ == "__main__":
 
-    allocation = pd.read_csv("data/processed/allocation.csv")
-    rooms = pd.read_csv("data/raw/rooms.csv")
+    allocation = pd.read_csv(
+        "data/processed/allocation.csv"
+    )
 
-    before = len(find_violations(allocation, rooms))
+    rooms = pd.read_csv(
+        "data/raw/rooms.csv"
+    )
 
-    repaired = repair_allocation(allocation, rooms)
+    before = len(
+        find_violations(allocation, rooms)
+    )
 
-    after = len(find_violations(repaired, rooms))
+    repaired = repair_allocation(
+        allocation,
+        rooms,
+        max_passes=5,
+        buffer_pct=10
+    )
+
+    after = len(
+        find_violations(repaired, rooms)
+    )
 
     repaired.to_csv(
         "data/processed/repaired_allocation.csv",
@@ -217,5 +325,10 @@ if __name__ == "__main__":
     print(f"Violations before repair: {before}")
     print(f"Violations after repair: {after}")
     print(f"Students retained: {len(repaired)}")
-    print("Repaired allocation saved!")
 
+    print(
+        "Unique students:",
+        repaired["roll_no"].nunique()
+    )
+
+    print("Repaired allocation saved!")

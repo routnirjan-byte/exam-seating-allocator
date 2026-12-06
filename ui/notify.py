@@ -15,7 +15,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from src.email_builder import plan_emails
-
+from src.repair import repair_allocation
 load_dotenv()
 
 # ---- one-time theme bootstrap ----
@@ -65,8 +65,11 @@ st.markdown(
     .stApp { background: #0B1210; }
 
     /* hide only top toolbar/menu/footer; KEEP sidebar visible */
-    [data-testid="stToolbar"],
-    #MainMenu, footer { display: none !important; visibility: hidden; }
+    
+    #MainMenu, footer {
+    display: none !important;
+    visibility: hidden;
+}
 
     [data-testid="stSidebar"] {
         background: #0F1714;
@@ -662,7 +665,12 @@ with st.sidebar:
         st.session_state["students_df"] is not None
         and st.session_state["rooms_df"] is not None
     )
-    if st.button("Generate Allocation", type="primary", use_container_width=True, disabled=not can_generate):
+    if st.button(
+        "Generate Allocation",
+        type="primary",
+        use_container_width=True,
+        disabled=not can_generate,
+    ):
         new_alloc, issues = generate_seating_allocation(
             st.session_state["students_df"],
             st.session_state["rooms_df"],
@@ -670,13 +678,28 @@ with st.sidebar:
             mixing_priority=mixing_priority,
             unavailable_rooms=st.session_state["unavailable_rooms"],
         )
+
+        if not new_alloc.empty:
+            new_alloc = repair_allocation(
+                new_alloc,
+                st.session_state["rooms_df"],
+                max_passes=20,
+                buffer_pct=buffer_pct,
+                unavailable_rooms=st.session_state["unavailable_rooms"],
+            )
+
         st.session_state["allocation"] = new_alloc
         st.session_state["alloc_issues"] = issues
         st.session_state["affected_rolls"] = set()
+
         if not new_alloc.empty:
             ALLOCATION_PATH.parent.mkdir(parents=True, exist_ok=True)
             new_alloc.to_csv(ALLOCATION_PATH, index=False)
-            st.success(f"Generated {len(new_alloc)} seat assignments.")
+            st.success(
+                f"Generated {len(new_alloc)} seat assignments after adjacency repair."
+            )
+        else:
+            st.error("Allocation could not be generated. Check room capacity and validation warnings.")
 
 
 # =========================================================
@@ -912,6 +935,13 @@ with tabs[3]:
             )
             st.session_state["alloc_issues"] = issues
             if not new_alloc.empty:
+                new_alloc = repair_allocation(
+                    new_alloc,
+                    st.session_state["rooms_df"],
+                    max_passes=20,
+                    buffer_pct=buffer_pct,
+                    unavailable_rooms=marked_unavail,
+                )
                 affected = find_affected_rolls(old_alloc, new_alloc)
                 st.session_state["allocation"] = new_alloc
                 st.session_state["affected_rolls"] = affected
