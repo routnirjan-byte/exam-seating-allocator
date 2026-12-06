@@ -14,6 +14,14 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
+import sys
+from pathlib import Path
+
+# Ensure the project root is in sys.path so `from src...` imports work on Streamlit Cloud
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+    
 from src.email_builder import plan_emails
 from src.repair import repair_allocation
 load_dotenv()
