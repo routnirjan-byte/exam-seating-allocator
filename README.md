@@ -8,7 +8,7 @@ Automatically assigns students to rooms, benches and seats so that no two neighb
 
 Today, staff count the benches in each room and assign students to seats with a printed sheet pinned on exam day. In our college this means:
 
-chaos for each student. The student is worried till he reaches the room door.
+chaos for each student. The student is worried till he/she reaches the room door.
 
 This project automates the whole flow: allocate seats under clear rules, show the plan, and notify every student personally.
 
