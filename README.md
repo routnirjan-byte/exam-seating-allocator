@@ -32,7 +32,6 @@ flowchart LR
     B --> F["Absentee model<br/>expected absentees"]
     F --> G["Analytics page<br/>advisory only"]
 ```
-Absentee model: on held-out students (split by student, so nobody appears in both train and test) it reached ROC-AUC TODO and PR-AUC TODO against a TODO% base rate. The labels are simulated, so these scores show the pipeline works, not that it predicts real students.
 
 ![Expected absentees per session](assets/absentee_per_slot.png)
 
