@@ -45,7 +45,7 @@ venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 python -m pytest
 python -m src.allocator
-streamlit run notify.py        # TODO: use your app's real file name
+streamlit run ui/notify.py        
 ```
 
 `python -m src.allocator` writes the seating plan to `data/processed/allocation.csv`, which the dashboard reads.
